@@ -319,7 +319,7 @@ function FinalMix({
         }}
         onPointerUp={() => (scrubbing.current = false)}
         onPointerCancel={() => (scrubbing.current = false)}
-        className="relative mt-8 h-36 cursor-pointer touch-none select-none rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-white/30 sm:h-44"
+        className="relative mt-8 h-40 cursor-pointer touch-none select-none rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-white/30"
       >
         {joins.map((j) => (
           <div
@@ -335,7 +335,7 @@ function FinalMix({
               <span
                 key={i}
                 className={`flex-1 rounded-full transition-colors duration-150 ${x <= frac ? "bg-white" : "bg-white/20"}`}
-                style={{ height: `${Math.max(8, p * 100)}%` }}
+                style={{ height: `${Math.max(8, p * 160)}px` }}
               />
             );
           })}
@@ -352,12 +352,12 @@ function FinalMix({
         <div className="w-full md:max-w-sm">
           <CrossfadeControl value={overlap} onChange={onOverlap} />
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex w-full flex-col gap-3 md:w-72">
           <FormatToggle value={format} onChange={onFormat} />
           <button
             onClick={onExport}
             disabled={exporting || dur <= 0}
-            className="rounded-2xl bg-white px-8 py-4 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+            className="w-full whitespace-nowrap rounded-2xl bg-white px-8 py-4 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
           >
             {exporting ? "Rendering…" : `${clips.length > 1 ? "Merge & download" : "Download"} .${format}`}
           </button>
@@ -370,14 +370,14 @@ function FinalMix({
 
 function FormatToggle({ value, onChange }: { value: Format; onChange: (f: Format) => void }) {
   return (
-    <div role="radiogroup" aria-label="Output format" className="flex rounded-full bg-white/[0.06] p-1 ring-1 ring-white/10">
+    <div role="radiogroup" aria-label="Output format" className="flex w-full rounded-full bg-white/[0.06] p-1 ring-1 ring-white/10">
       {(["wav", "mp3"] as const).map((f) => (
         <button
           key={f}
           role="radio"
           aria-checked={value === f}
           onClick={() => onChange(f)}
-          className={`rounded-full px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition duration-300 ${
+          className={`flex-1 rounded-full px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition duration-300 ${
             value === f ? "bg-white text-black" : "text-white/50 hover:text-white"
           }`}
         >
@@ -511,7 +511,7 @@ function ClipCard({
               <span
                 key={i}
                 className={`flex-1 rounded-full transition-colors duration-300 ${inside ? "bg-white/80" : "bg-white/15"}`}
-                style={{ height: `${Math.max(6, p * 100)}%` }}
+                style={{ height: `${Math.max(6, p * 80)}px` }}
               />
             );
           })}

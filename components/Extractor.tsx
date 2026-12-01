@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { download } from "@/lib/audio";
+import { decodeBlob, download, encodeMp3 } from "@/lib/audio";
 
 type Result = { blob: Blob; title: string; ext: string };
 
@@ -54,6 +54,7 @@ export function Extractor({ onAdd, onClose }: { onAdd: (blob: Blob, name: string
   }
 
   const pct = total ? Math.min(100, (loaded / total) * 100) : 0;
+  const safeName = result ? result.title.replace(/[\\/:*?"<>|]/g, "") : "";
   const mb = (loaded / 1048576).toFixed(1);
 
   return (
@@ -114,10 +115,22 @@ export function Extractor({ onAdd, onClose }: { onAdd: (blob: Blob, name: string
           <audio controls src={URL.createObjectURL(result.blob)} className="mt-6 w-full" />
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <button
-              onClick={() => download(result.blob, `${result.title.replace(/[\\/:*?"<>|]/g, "")}.${result.ext}`)}
+              onClick={() => download(result.blob, `${safeName}.${result.ext}`)}
               className="rounded-2xl bg-white px-6 py-3.5 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97]"
             >
               Download .{result.ext}
+            </button>
+            <button
+              onClick={async () => {
+                try {
+                  download(encodeMp3(await decodeBlob(result.blob)), `${safeName}.mp3`);
+                } catch {
+                  setError("Your browser couldn't convert this audio to MP3. Download the original instead.");
+                }
+              }}
+              className="rounded-2xl px-6 py-3.5 text-sm font-medium text-white ring-1 ring-white/15 transition hover:bg-white/[0.06] active:scale-[0.97]"
+            >
+              Download .mp3
             </button>
             <button
               disabled={adding}
