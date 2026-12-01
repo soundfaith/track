@@ -20,6 +20,18 @@ export function runtimeInfo() {
   };
 }
 
+function plain(error: unknown, depth = 0): unknown {
+  if (!(error instanceof Error)) return error;
+  const e = error as Error & { code?: unknown };
+  return {
+    name: e.name,
+    code: e.code,
+    message: e.message,
+    stack: e.stack?.split("\n").slice(0, 6).join("\n"),
+    cause: depth < 4 ? plain(e.cause, depth + 1) : undefined,
+  };
+}
+
 /** Flattens an error and its `cause` chain into plain, serialisable records. */
 export function errorChain(error: unknown): Link[] {
   const chain: Link[] = [];
@@ -27,7 +39,10 @@ export function errorChain(error: unknown): Link[] {
   for (let i = 0; i < 6 && cur != null; i++) {
     if (cur instanceof Error) {
       const e = cur as Error & { code?: unknown; attempts?: unknown };
-      chain.push({ name: e.name, code: e.code, message: e.message, stack: e.stack, attempts: e.attempts });
+      const attempts = Array.isArray(e.attempts)
+        ? e.attempts.map((a) => ({ ...a, cause: plain((a as { cause?: unknown }).cause) }))
+        : e.attempts;
+      chain.push({ name: e.name, code: e.code, message: e.message, stack: e.stack, attempts });
       cur = e.cause;
     } else {
       chain.push({ name: typeof cur, message: String(cur) });
