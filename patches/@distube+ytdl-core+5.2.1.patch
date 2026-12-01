@@ -1,0 +1,13 @@
+diff --git a/node_modules/@distube/ytdl-core/dist/solver/worker.js b/node_modules/@distube/ytdl-core/dist/solver/worker.js
+index dc73042..fbc2ab8 100644
+--- a/node_modules/@distube/ytdl-core/dist/solver/worker.js
++++ b/node_modules/@distube/ytdl-core/dist/solver/worker.js
+@@ -9,6 +9,8 @@ const SETUP = `
+ var XMLHttpRequest = { prototype: {} };
+ var location = { hash: "", host: "www.youtube.com", hostname: "www.youtube.com", href: "https://www.youtube.com/watch?v=", origin: "https://www.youtube.com", pathname: "/watch", port: "", protocol: "https:", search: "" };
+ var document = Object.create(null), navigator = Object.create(null), self = globalThis, window = globalThis;
++// Newer players instantiate disposable classes at load time, but the inheritance calls that provide this method are skipped.
++Object.prototype.addOnDisposeCallback = function () {};
+ var __ytdl = {
+   builders: [],
+   solve: function (sig, n) {
