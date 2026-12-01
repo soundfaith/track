@@ -1,0 +1,4 @@
+extractor/deploy/track-deploy text eol=lf
+extractor/deploy/*.service text eol=lf
+extractor/deploy/*.example text eol=lf
+extractor/**/*.mjs text eol=lf

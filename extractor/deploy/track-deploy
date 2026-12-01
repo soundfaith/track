@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# track-deploy: install or update the Track extractor on this machine.
+# First run (as a sudoer):
+#   sudo git clone https://github.com/soundfaith/track.git /opt/track-extractor
+#   sudo /opt/track-extractor/extractor/deploy/track-deploy
+# Every later update: track-deploy
+#
+# Only touches: /opt/track-extractor, /etc/track-extractor.env,
+# /etc/systemd/system/track-extractor.service, /var/tmp/track-extractor,
+# the `track` user and /usr/local/bin/track-deploy. Nothing else on the box.
+
+# Everything lives in main() so `git pull` replacing this file mid-run is safe.
+main() {
+  set -euo pipefail
+
+  local APP=/opt/track-extractor
+  local ENV_FILE=/etc/track-extractor.env
+  local UNIT=/etc/systemd/system/track-extractor.service
+  local TMP=/var/tmp/track-extractor
+  local BRANCH="${TRACK_BRANCH:-main}"
+  local REPO_URL="${TRACK_REPO:-https://github.com/soundfaith/track.git}"
+  local SRC="$APP/extractor/deploy"
+
+  if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -E "$(readlink -f "$0")" "$@"
+  fi
+
+  say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+
+  say "Service user"
+  id track >/dev/null 2>&1 || useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin track
+
+  say "Pulling latest code ($BRANCH)"
+  if [ ! -d "$APP/.git" ]; then
+    git clone --branch "$BRANCH" "$REPO_URL" "$APP"
+  fi
+  git config --global --add safe.directory "$APP" 2>/dev/null || true
+  git -C "$APP" fetch --quiet origin "$BRANCH"
+  git -C "$APP" reset --hard "origin/$BRANCH"
+  chown -R track:track "$APP"
+  chmod +x "$SRC/track-deploy"
+  ln -sf "$SRC/track-deploy" /usr/local/bin/track-deploy
+  git -C "$APP" log -1 --format='deployed %h %s'
+
+  say "Dependencies"
+  if grep -q '"dependencies"' "$APP/extractor/package.json"; then
+    (cd "$APP/extractor" && sudo -u track env npm_config_cache=/var/tmp/track-npm npm install --omit=dev --no-audit --no-fund --silent)
+  else
+    echo "no npm dependencies (Node stdlib only)"
+  fi
+
+  say "yt-dlp"
+  local YTDLP
+  YTDLP="$(command -v yt-dlp || true)"
+  if [ -z "$YTDLP" ]; then
+    echo "yt-dlp not found on PATH. Install it first, e.g.:"
+    echo "  sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64 -o /usr/local/bin/yt-dlp && sudo chmod a+rx /usr/local/bin/yt-dlp"
+    exit 1
+  fi
+  "$YTDLP" -U 2>&1 | tail -n 2 || echo "(self-update not available for this install; update it with your package manager)"
+  echo "using $YTDLP $("$YTDLP" --version)"
+
+  say "Environment file"
+  if [ ! -f "$ENV_FILE" ]; then
+    local TOKEN
+    TOKEN="$(openssl rand -hex 32)"
+    sed -e "s|__GENERATED__|$TOKEN|" -e "s|^YTDLP_BIN=.*|YTDLP_BIN=$YTDLP|" "$SRC/track-extractor.env.example" > "$ENV_FILE"
+    chown root:track "$ENV_FILE"
+    chmod 640 "$ENV_FILE"
+    echo "Created $ENV_FILE. Set this in Vercel as EXTRACTOR_TOKEN (shown once):"
+    echo "  $TOKEN"
+  else
+    echo "keeping existing $ENV_FILE"
+  fi
+
+  install -d -o track -g track -m 700 "$TMP"
+
+  say "systemd unit"
+  local NODE_BIN="${NODE_BIN:-$(command -v node)}"
+  local RENDERED
+  RENDERED="$(mktemp)"
+  sed "s|/usr/bin/node|$NODE_BIN|" "$SRC/track-extractor.service" > "$RENDERED"
+  case "$NODE_BIN" in /home/*|/root/*) echo "WARNING: node is under a home dir ($NODE_BIN); the unit's ProtectHome=true will block it. Install system Node 22 or set NODE_BIN." ;; esac
+  if ! cmp -s "$RENDERED" "$UNIT" 2>/dev/null; then
+    install -m 644 "$RENDERED" "$UNIT"
+    systemctl daemon-reload
+    echo "unit updated"
+  else
+    echo "unit unchanged"
+  fi
+  rm -f "$RENDERED"
+  systemctl enable track-extractor >/dev/null 2>&1
+
+  local PORT
+  PORT="$(grep -E '^PORT=' "$ENV_FILE" | cut -d= -f2)"; PORT="${PORT:-8787}"
+  if ! systemctl is-active --quiet track-extractor && ss -ltn 2>/dev/null | grep -q ":$PORT "; then
+    echo "Port $PORT is already in use by another service. Change PORT in $ENV_FILE and re-run."
+    exit 1
+  fi
+
+  say "Restarting"
+  systemctl restart track-extractor
+
+  local ok=""
+  for _ in $(seq 1 15); do
+    if curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then ok=1; break; fi
+    sleep 1
+  done
+
+  say "Status"
+  systemctl --no-pager --lines=8 status track-extractor || true
+  if [ -z "$ok" ]; then
+    echo "Health check FAILED. Logs: journalctl -u track-extractor -n 50"
+    exit 1
+  fi
+  echo "Healthy: http://127.0.0.1:$PORT/health"
+}
+
+main "$@"
+exit $?

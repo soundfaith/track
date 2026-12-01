@@ -5,6 +5,42 @@ import { errorChain, logEvent, playerIdFrom, runtimeInfo } from "@/lib/diag";
 
 const yt = new Ytdl();
 
+const EXTRACTOR_URL = process.env.EXTRACTOR_URL?.replace(/\/+$/, "");
+const EXTRACTOR_TOKEN = process.env.EXTRACTOR_TOKEN;
+
+// Forwards the link to the self-hosted extractor and streams its audio straight back.
+async function viaExtractor(link: string, ref: string, startedAt: number) {
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${EXTRACTOR_URL}/extract?url=${encodeURIComponent(link)}`, {
+      headers: { Authorization: `Bearer ${EXTRACTOR_TOKEN}` },
+      signal: AbortSignal.timeout(55_000),
+      cache: "no-store",
+    });
+  } catch (e) {
+    logEvent("extractor_unreachable", { ref, ms: Date.now() - startedAt, chain: errorChain(e).map(({ name, message }) => ({ name, message })) }, "error");
+    return Response.json({ error: "The link importer is unavailable right now. Drop the audio file here instead.", ref }, { status: 502 });
+  }
+
+  if (!upstream.ok || !upstream.body) {
+    const detail = (await upstream.json().catch(() => null)) as { error?: string; code?: string; ref?: string } | null;
+    logEvent("extractor_error", { ref, status: upstream.status, code: detail?.code, extractorRef: detail?.ref, ms: Date.now() - startedAt }, "error");
+    const message =
+      upstream.status === 401
+        ? "The link importer is misconfigured."
+        : detail?.error ?? "Couldn't extract audio from that link.";
+    return Response.json({ error: message, ref }, { status: upstream.status === 429 ? 429 : 502 });
+  }
+
+  logEvent("extractor_ok", { ref, ms: Date.now() - startedAt });
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  for (const h of ["Content-Type", "X-Title", "X-Ext", "X-Size"]) {
+    const v = upstream.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  return new Response(upstream.body, { headers });
+}
+
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -41,6 +77,9 @@ export async function GET(req: Request) {
   let videoId: string | undefined;
   try {
     videoId = parseVideoId(raw) ?? undefined;
+    if (videoId && EXTRACTOR_URL && EXTRACTOR_TOKEN) {
+      return await viaExtractor(raw, ref, startedAt);
+    }
     if (videoId) {
       logEvent("ytdl_start", { ref, videoId, runtime: runtimeInfo() });
       const info = await yt.getInfo(videoId);

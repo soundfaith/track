@@ -1,0 +1,34 @@
+[Unit]
+Description=Track audio extractor (yt-dlp)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=track
+Group=track
+WorkingDirectory=/opt/track-extractor/extractor
+EnvironmentFile=/etc/track-extractor.env
+ExecStart=/usr/bin/node /opt/track-extractor/extractor/server.mjs
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+# Resource limits keep the Pi's other services (the relayer) safe.
+MemoryMax=512M
+CPUQuota=200%
+TasksMax=128
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/tmp/track-extractor
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
