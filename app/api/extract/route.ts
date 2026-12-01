@@ -98,8 +98,8 @@ export async function GET(req: Request) {
     const msg = chain.map((l) => l.message).join(" ");
     const body = {
       error: /sign in|bot|429|403/i.test(msg)
-        ? "YouTube blocked this request from the server. Try again, or try another link."
-        : "Couldn't extract audio from that link.",
+        ? "YouTube blocks downloads from cloud servers. Save the audio to your device and drop the file here instead."
+        : "Couldn't extract audio from that link. Try a direct audio link, or drop the file here instead.",
       ref,
     };
     return Response.json(body, { status: 502 });
