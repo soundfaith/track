@@ -1,6 +1,7 @@
 import { Ytdl, chooseFormat, parseVideoId } from "@distube/ytdl-core";
 import { Readable } from "node:stream";
 import { isIP } from "node:net";
+import { errorChain, logEvent, playerIdFrom, runtimeInfo } from "@/lib/diag";
 
 const yt = new Ytdl();
 
@@ -35,13 +36,19 @@ export async function GET(req: Request) {
     return bad("Only public http(s) links are supported.");
   }
 
+  const ref = Math.random().toString(36).slice(2, 10);
+  const startedAt = Date.now();
+  let videoId: string | undefined;
   try {
-    const videoId = parseVideoId(raw);
+    videoId = parseVideoId(raw) ?? undefined;
     if (videoId) {
+      logEvent("ytdl_start", { ref, videoId, runtime: runtimeInfo() });
       const info = await yt.getInfo(videoId);
+      logEvent("ytdl_info_ok", { ref, videoId, formats: info.formats.length, ms: Date.now() - startedAt });
       const options = { quality: "highestaudio", filter: { hasVideo: false, hasAudio: true } } as const;
       const format = chooseFormat(info.formats, options);
       const stream = yt.download(info, { ...options, format });
+      logEvent("ytdl_download_started", { ref, videoId, mime: format.mimeType, ms: Date.now() - startedAt });
       const ext = format.container === "webm" ? "webm" : "m4a";
       return new Response(Readable.toWeb(stream) as ReadableStream, {
         headers: {
@@ -71,13 +78,30 @@ export async function GET(req: Request) {
       },
     });
   } catch (e) {
-    console.error("[extract]", e);
-    const msg = e instanceof Error ? e.message : "";
-    return bad(
-      /sign in|bot|429|403/i.test(msg)
+    const chain = errorChain(e);
+    logEvent(
+      "extract_failure",
+      {
+        ref,
+        videoId,
+        host: target.hostname,
+        ms: Date.now() - startedAt,
+        code: chain[0]?.code,
+        message: chain[0]?.message,
+        playerId: playerIdFrom(chain),
+        attempts: chain[0]?.attempts,
+        chain,
+        runtime: runtimeInfo(),
+      },
+      "error",
+    );
+    const msg = chain.map((l) => l.message).join(" ");
+    const body = {
+      error: /sign in|bot|429|403/i.test(msg)
         ? "YouTube blocked this request from the server. Try again, or try another link."
         : "Couldn't extract audio from that link.",
-      502,
-    );
+      ref,
+    };
+    return Response.json(body, { status: 502 });
   }
 }
