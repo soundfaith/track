@@ -24,13 +24,24 @@ export function Editor({ clips, setClips, onAddFiles }: Props) {
   const [format, setFormat] = useState<Format>("wav");
   const [overlap, setOverlap] = useState(1);
   const [linkOpen, setLinkOpen] = useState(false);
+  const [pending, setPending] = useState<{ id: string; name: string }[]>([]);
   const input = useRef<HTMLInputElement>(null);
+
+  async function addClip(blob: Blob, name: string) {
+    const id = crypto.randomUUID();
+    setPending((p) => [...p, { id, name }]);
+    try {
+      await onAddFiles(blob, name);
+    } finally {
+      setPending((p) => p.filter((x) => x.id !== id));
+    }
+  }
 
   async function addFiles(files: FileList | File[]) {
     setError("");
     for (const f of Array.from(files)) {
       try {
-        await onAddFiles(f, f.name.replace(/\.[^.]+$/, ""));
+        await addClip(f, f.name.replace(/\.[^.]+$/, ""));
       } catch {
         setError(`Couldn't read “${f.name}”. Try mp3, wav, m4a or ogg.`);
       }
@@ -117,7 +128,7 @@ export function Editor({ clips, setClips, onAddFiles }: Props) {
         <div className="animate-fade-up mt-6">
           <Extractor
             onClose={() => setLinkOpen(false)}
-            onAdd={async (b, n) => { await onAddFiles(b, n); setLinkOpen(false); }}
+            onAdd={async (b, n) => { await addClip(b, n); setLinkOpen(false); }}
           />
         </div>
       )}
@@ -128,7 +139,7 @@ export function Editor({ clips, setClips, onAddFiles }: Props) {
         </p>
       )}
 
-      {clips.length > 0 && (
+      {(clips.length > 0 || pending.length > 0) && (
         <div className="mt-14 flex items-baseline justify-between">
           <h2 className="text-xs uppercase tracking-[0.2em] text-white/35">Tracks · drag to reorder</h2>
           <span className="text-xs tabular-nums text-white/30">{clips.length} {clips.length === 1 ? "clip" : "clips"}</span>
@@ -149,6 +160,11 @@ export function Editor({ clips, setClips, onAddFiles }: Props) {
                 disabled={exporting}
                 format={format}
               />
+            ))}
+            {pending.map((p) => (
+              <li key={p.id}>
+                <PendingClip name={p.name} />
+              </li>
             ))}
           </ul>
         </SortableContext>
@@ -328,15 +344,16 @@ function FinalMix({
             style={{ left: `${(j.s / dur) * 100}%`, width: `${(j.f / dur) * 100}%` }}
           />
         ))}
-        <div className="pointer-events-none absolute inset-0 flex items-center gap-[3px]">
+        <div className="pointer-events-none absolute inset-0 flex items-center">
           {bars.map((p, i) => {
             const x = ((i + 0.5) / bars.length) * 100;
             return (
-              <span
-                key={i}
-                className={`flex-1 rounded-full transition-colors duration-150 ${x <= frac ? "bg-white" : "bg-white/20"}`}
-                style={{ height: `${Math.max(8, p * 160)}px` }}
-              />
+              <span key={i} className="flex h-full min-w-0 flex-1 items-center justify-center">
+                <span
+                  className={`w-[60%] rounded-full transition-colors duration-150 ${x <= frac ? "bg-white" : "bg-white/20"}`}
+                  style={{ height: `${Math.max(8, p * 160)}px` }}
+                />
+              </span>
             );
           })}
         </div>
@@ -365,6 +382,23 @@ function FinalMix({
       </div>
       <Notice className="relative mt-6 text-center md:text-right" />
     </section>
+  );
+}
+
+function PendingClip({ name }: { name: string }) {
+  return (
+    <div role="status" aria-label={`Loading ${name}`} className="animate-fade-up relative overflow-hidden rounded-3xl bg-white/[0.04] p-5 ring-1 ring-white/10 sm:p-6">
+      <div aria-hidden className="select-none blur-md">
+        <p className="truncate text-sm text-white/70">{name}</p>
+        <div className="mt-5 h-20 rounded-xl bg-white/[0.06]" />
+      </div>
+      <div className="absolute inset-0 grid place-items-center">
+        <div className="flex items-center gap-3 rounded-full bg-black/50 px-4 py-2 text-xs tracking-wide text-white/75 ring-1 ring-white/10 backdrop-blur-md">
+          <span className="size-3.5 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+          Preparing audio
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -503,16 +537,17 @@ function ClipCard({
         onPointerCancel={() => (dragging.current = null)}
         className="relative mt-5 h-20 cursor-pointer touch-none select-none"
       >
-        <div className="pointer-events-none absolute inset-0 flex items-center gap-[2px]">
+        <div className="pointer-events-none absolute inset-0 flex items-center">
           {clip.peaks.map((p, i) => {
             const pos = (i / clip.peaks.length) * 100;
             const inside = pos >= a && pos <= b;
             return (
-              <span
-                key={i}
-                className={`flex-1 rounded-full transition-colors duration-300 ${inside ? "bg-white/80" : "bg-white/15"}`}
-                style={{ height: `${Math.max(6, p * 80)}px` }}
-              />
+              <span key={i} className="flex h-full min-w-0 flex-1 items-center justify-center">
+                <span
+                  className={`w-[60%] rounded-full transition-colors duration-300 ${inside ? "bg-white/80" : "bg-white/15"}`}
+                  style={{ height: `${Math.max(6, p * 80)}px` }}
+                />
+              </span>
             );
           })}
         </div>

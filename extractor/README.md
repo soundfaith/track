@@ -3,7 +3,7 @@
 Small zero-dependency Node 22 service that runs `yt-dlp` from a residential IP, because YouTube blocks Vercel's datacenter IPs.
 
 ```
-Browser -> Vercel /api/extract -> https://extract.soundfaith.app (Cloudflare Tunnel)
+Browser -> Vercel /api/extract -> https://sf-relayer.tail822c94.ts.net (Tailscale Funnel)
                                    -> Pi 127.0.0.1:8787 (track-extractor) -> yt-dlp
 ```
 
@@ -60,9 +60,15 @@ sudo /opt/track-extractor/extractor/deploy/track-deploy
 
 It prints the generated token once. Afterwards just run `track-deploy` to pull, update, restart and show status.
 
-## Cloudflare Tunnel
+## Tailscale Funnel
 
-Add a public hostname `extract.soundfaith.app` -> `http://127.0.0.1:8787` to a tunnel (a new `cloudflared` tunnel or ingress rule; leave the relayer's rules alone).
+Expose the loopback port over HTTPS with Tailscale Funnel (no card required):
+
+```
+sudo tailscale funnel --bg 8787
+```
+
+This serves `https://sf-relayer.tail822c94.ts.net`. Set that value as `EXTRACTOR_URL` in Vercel. Leave the relayer's serve/funnel rules alone; the extractor is a separate port.
 
 ## Security
 
@@ -70,5 +76,5 @@ Add a public hostname `extract.soundfaith.app` -> `http://127.0.0.1:8787` to a t
 - Constant-time bearer token check; rotate by editing the env file, `systemctl restart track-extractor`, and updating Vercel.
 - Host allowlist blocks requests to the Pi's LAN.
 - Concurrency, size and time limits; systemd sandboxing and resource caps.
-- Optional: Cloudflare WAF rate limit or Access service token on the hostname.
+- Optional: Tailscale access controls, or a Vercel-side rate limit on `/api/extract`.
 - Keep yt-dlp current (`yt-dlp -U` runs on each deploy if self-updatable).

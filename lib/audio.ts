@@ -25,7 +25,7 @@ export async function decodeBlob(blob: Blob): Promise<AudioBuffer> {
   return getCtx().decodeAudioData(data);
 }
 
-export function computePeaks(buffer: AudioBuffer, bars = 160): number[] {
+export function computePeaks(buffer: AudioBuffer, bars = 72): number[] {
   const data = buffer.getChannelData(0);
   const step = Math.max(1, Math.floor(data.length / bars));
   const out: number[] = [];
@@ -73,7 +73,7 @@ export function layout(clips: Clip[], overlap: number) {
 }
 
 /** Waveform bars for the merged timeline, sampled from each clip's cached peaks (no re-render needed). */
-export function mixPeaks(clips: Clip[], overlap: number, bars = 220): number[] {
+export function mixPeaks(clips: Clip[], overlap: number, bars = 64): number[] {
   const { starts, total } = layout(clips, overlap);
   if (total <= 0) return [];
   return Array.from({ length: bars }, (_, k) => {
