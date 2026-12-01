@@ -68,7 +68,8 @@ function runYtdlp(url, dir, signal) {
     "--no-part",
     "--socket-timeout", "15",
     "--max-filesize", cfg.maxBytes,
-    "--js-runtimes", "node",
+    // Only newer yt-dlp builds accept this flag, so it is opt-in.
+    ...(process.env.YTDLP_JS_RUNTIME ? ["--js-runtimes", process.env.YTDLP_JS_RUNTIME] : []),
     "-f", "bestaudio[ext=m4a]/bestaudio",
     "-o", join(dir, "audio.%(ext)s"),
     // Prints the metadata JSON and still downloads the file.
