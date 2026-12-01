@@ -107,7 +107,7 @@ export function Editor({ clips, setClips, onAddFiles }: Props) {
         <input
           ref={input}
           type="file"
-          accept="audio/*,video/*"
+          accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.aac,.flac,.mp4,.webm"
           multiple
           hidden
           onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }}
