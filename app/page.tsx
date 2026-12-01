@@ -1,0 +1,46 @@
+"use client";
+
+import { useState } from "react";
+import { Editor } from "@/components/Editor";
+import { Logo } from "@/components/Logo";
+import { makeClip, type Clip } from "@/lib/audio";
+
+export default function Home() {
+  const [clips, setClips] = useState<Clip[]>([]);
+
+  async function addBlob(blob: Blob, name: string) {
+    const clip = await makeClip(blob, name);
+    setClips((c) => [...c, clip]);
+  }
+
+  return (
+    <div className="relative isolate min-h-dvh overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        <div className="animate-float absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full bg-accent/20 blur-[120px]" />
+        <div className="animate-float absolute top-1/2 -right-40 size-[28rem] rounded-full bg-sky-500/10 blur-[120px] [animation-delay:-6s]" />
+      </div>
+
+    <header className="animate-fade-up sticky top-0 z-30 border-b border-white/[0.06] bg-black/40 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5 sm:px-8">
+        <div className="flex items-center gap-3">
+          <Logo className="size-8 drop-shadow-[0_0_14px_rgb(124_108_255/0.45)]" />
+          <span className="text-base font-medium tracking-tight">track</span>
+        </div>
+        <span className="hidden text-xs uppercase tracking-[0.2em] text-white/30 sm:block">Trim · Merge · Export</span>
+      </div>
+    </header>
+
+    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-3xl flex-col px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
+      <section>
+          <div className="animate-fade-up">
+            <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} />
+          </div>
+        </section>
+
+      <footer className="mt-auto pt-24 text-center text-xs text-white/30">
+        Trimming, merging and exporting happen privately in your browser.
+        </footer>
+      </main>
+    </div>
+  );
+}
