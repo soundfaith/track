@@ -9,6 +9,7 @@
   --animate-float: float 14s ease-in-out infinite;
   --animate-shimmer: shimmer 1.8s linear infinite;
   --animate-pulse-ring: pulse-ring 2s ease-out infinite;
+  --animate-wave: wave 1.8s ease-in-out infinite;
 
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(16px); }
@@ -25,6 +26,10 @@
   @keyframes shimmer {
     from { background-position: -200% 0; }
     to { background-position: 200% 0; }
+  }
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.35); }
+    50% { transform: scaleY(1); }
   }
   @keyframes pulse-ring {
     0% { box-shadow: 0 0 0 0 rgb(124 108 255 / 0.45); }

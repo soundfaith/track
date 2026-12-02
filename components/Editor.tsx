@@ -11,6 +11,7 @@ import { Segmented } from "./Segmented";
 import { Notice } from "./Notice";
 import { Extractor } from "./Extractor";
 import { Modal } from "./Modal";
+import { Dropzone } from "./Dropzone";
 
 type Handle = "start" | "end";
 
@@ -24,12 +25,10 @@ type Props = {
 export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
-  const [drag, setDrag] = useState(false);
   const [format, setFormat] = useState<Format>("wav");
   const [overlap, setOverlap] = useState(1);
   const [linkOpen, setLinkOpen] = useState(false);
   const [pending, setPending] = useState<{ id: string; name: string }[]>([]);
-  const input = useRef<HTMLInputElement>(null);
 
   async function addClip(blob: Blob, name: string) {
     const id = crypto.randomUUID();
@@ -93,44 +92,12 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
 
   return (
     <div>
-      <h1 className="text-balance text-4xl font-medium leading-[1.1] tracking-tight sm:text-6xl">
-        Trim. Merge.
-        <br />
-        <span className="text-white/40">Export in one take.</span>
-      </h1>
-      <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/45 sm:text-base">
-        Cut your clips to the exact moment, arrange them, crossfade the joins, and download one clean file.
-      </p>
+      <Dropzone
+        variant={pending.length > 0 || clips.length > 0 ? "compact" : "hero"}
+        onFiles={(files) => void addFiles(files)}
+        onLink={() => setLinkOpen(true)}
+      />
 
-      <div
-        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-        onDragLeave={() => setDrag(false)}
-        onDrop={(e) => { e.preventDefault(); setDrag(false); void addFiles(e.dataTransfer.files); }}
-        onClick={() => input.current?.click()}
-        className={`mt-12 cursor-pointer rounded-3xl border border-dashed px-6 py-10 text-center transition duration-300 sm:mt-14 sm:py-14 ${
-          drag ? "scale-[1.01] border-accent bg-accent/10" : "border-white/15 hover:border-white/30 hover:bg-white/[0.03]"
-        }`}
-      >
-        <input
-          ref={input}
-          type="file"
-          accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.aac,.flac,.mp4,.webm"
-          multiple
-          hidden
-          onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }}
-        />
-        <p className="text-base text-white/80">Drop audio files here, or tap to browse</p>
-        <p className="mt-3 text-sm text-white/35">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={(e) => { e.stopPropagation(); setLinkOpen(true); }}
-            className="underline underline-offset-4 transition hover:text-white/70"
-          >
-            Import from a link
-          </button>
-        </p>
-      </div>
       <Modal open={linkOpen} onClose={() => setLinkOpen(false)} title="Import from a link">
         <Extractor onAdd={async (b, n) => { await addClip(b, n); setLinkOpen(false); }} />
       </Modal>

@@ -35,7 +35,7 @@ export default function Home() {
   }
 
   return (
-    <div className="relative isolate min-h-dvh overflow-hidden">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="animate-float absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full bg-accent/20 blur-[120px]" />
         <div className="animate-float absolute top-1/2 -right-40 size-[28rem] rounded-full bg-sky-500/10 blur-[120px] [animation-delay:-6s]" />
@@ -61,19 +61,15 @@ export default function Home() {
       </div>
     </header>
 
-    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-4xl flex-col px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
-      <section>
-          <div className="animate-fade-up">
-            <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} onFinalExport={markExported} />
-          </div>
-        </section>
+    <main className="mx-auto w-full max-w-4xl flex-1 px-5 pt-14 sm:px-8 sm:pt-20">
+      <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} onFinalExport={markExported} />
+    </main>
 
-      {hasExported && <AboutSoundFaith />}
+    <p className="mx-auto w-full max-w-4xl px-5 pb-12 pt-20 text-center text-xs text-white/30 sm:px-8">
+      Trimming, merging and exporting happen privately in your browser.
+    </p>
 
-      <footer className="mt-auto pt-24 text-center text-xs text-white/30">
-        Trimming, merging and exporting happen privately in your browser.
-        </footer>
-      </main>
+    {hasExported && <AboutSoundFaith />}
     </div>
   );
 }
