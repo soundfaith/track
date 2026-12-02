@@ -1,12 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AboutSoundFaith } from "@/components/AboutSoundFaith";
 import { Editor } from "@/components/Editor";
 import { Logo } from "@/components/Logo";
 import { makeClip, type Clip } from "@/lib/audio";
 
+const EXPORTED_KEY = "track:exported";
+
 export default function Home() {
   const [clips, setClips] = useState<Clip[]>([]);
+  const [hasExported, setHasExported] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHasExported(localStorage.getItem(EXPORTED_KEY) === "1");
+    } catch {
+      // Storage can be unavailable (e.g. private mode); the note just stays hidden.
+    }
+  }, []);
+
+  function markExported() {
+    setHasExported(true);
+    try {
+      localStorage.setItem(EXPORTED_KEY, "1");
+    } catch {
+      // Ignored: the note still shows for this session.
+    }
+  }
 
   async function addBlob(blob: Blob, name: string) {
     const clip = await makeClip(blob, name);
@@ -24,7 +45,17 @@ export default function Home() {
       <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5 sm:px-8">
         <div className="flex items-center gap-3">
           <Logo className="size-8 drop-shadow-[0_0_14px_rgb(124_108_255/0.45)]" />
-          <span className="text-base font-medium tracking-tight">track</span>
+          <div className="flex flex-col leading-none">
+            <span className="text-base font-medium tracking-tight">track</span>
+            <a
+              href="https://soundfaith.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1.5 text-[11px] tracking-wide text-white/35 transition hover:text-white/70"
+            >
+              by SoundFaith
+            </a>
+          </div>
         </div>
         <span className="hidden text-xs uppercase tracking-[0.2em] text-white/30 sm:block">Trim · Merge · Export</span>
       </div>
@@ -33,9 +64,11 @@ export default function Home() {
     <main className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-4xl flex-col px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
       <section>
           <div className="animate-fade-up">
-            <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} />
+            <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} onFinalExport={markExported} />
           </div>
         </section>
+
+      {hasExported && <AboutSoundFaith />}
 
       <footer className="mt-auto pt-24 text-center text-xs text-white/30">
         Trimming, merging and exporting happen privately in your browser.
@@ -44,3 +77,4 @@ export default function Home() {
     </div>
   );
 }
+

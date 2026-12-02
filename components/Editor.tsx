@@ -16,9 +16,10 @@ type Props = {
   clips: Clip[];
   setClips: React.Dispatch<React.SetStateAction<Clip[]>>;
   onAddFiles: (blob: Blob, name: string) => Promise<void>;
+  onFinalExport: () => void;
 };
 
-export function Editor({ clips, setClips, onAddFiles }: Props) {
+export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
@@ -74,15 +75,18 @@ export function Editor({ clips, setClips, onAddFiles }: Props) {
       const buf = await render(list, fade);
       const blob = format === "mp3" ? encodeMp3(buf) : encodeWav(buf);
       download(blob, `${name}.${format}`);
+      return true;
     } catch {
       setError("Export failed. The audio may be too large for this device.");
+      return false;
     } finally {
       setExporting(false);
     }
   }
 
-  function exportAll() {
-    void exportClips(clips, clips.length === 1 ? clips[0].name : "track-merge", overlap);
+  async function exportAll() {
+    const ok = await exportClips(clips, clips.length === 1 ? clips[0].name : "track-merge", overlap);
+    if (ok) onFinalExport();
   }
 
   return (
