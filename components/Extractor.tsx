@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { decodeBlob, download, encodeMp3 } from "@/lib/audio";
-import { Select } from "./Select";
+import { Segmented } from "./Segmented";
 
 type Info = {
   title: string;
@@ -222,19 +222,18 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
               <h3 className="text-sm font-medium">Download video</h3>
               <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-white/45 sm:block">Save the video file. It isn’t added to the editor.</p>
               {info.video.length ? (
-                <div className="mt-4 flex items-stretch gap-2 sm:mt-5">
-                  <Select
+                <div className="mt-4 flex flex-col gap-3 sm:mt-5">
+                  <Segmented
                     label="Video quality"
                     value={height ?? 0}
                     onChange={setHeight}
                     disabled={!!busy}
                     options={info.video.map((v) => ({ value: v.height, label: v.label }))}
-                    className="min-w-0 flex-1"
                   />
                   <button
                     onClick={downloadVideo}
                     disabled={!!busy || !height}
-                    className="shrink-0 rounded-xl bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+                    className="w-full rounded-xl bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
                   >
                     {busy === "video" ? "Downloading…" : "Download"}
                   </button>

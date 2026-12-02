@@ -6,6 +6,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import { download, encodeMp3, encodeWav, fmt, layout, mixPeaks, play, BufferPlayer, render, type Clip, type Format } from "@/lib/audio";
 import { CrossfadeControl } from "./CrossfadeControl";
+import { Segmented } from "./Segmented";
 import { Notice } from "./Notice";
 import { Extractor } from "./Extractor";
 import { Modal } from "./Modal";
@@ -197,7 +198,6 @@ function FinalMix({
   onExport: () => void;
 }) {
   const { starts, fades, total: dur } = layout(clips, overlap);
-  const bars = useMemo(() => mixPeaks(clips, overlap), [clips, overlap]);
   const [pos, setPos] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -206,6 +206,18 @@ function FinalMix({
   const version = useRef(0);
   const track = useRef<HTMLDivElement>(null);
   const scrubbing = useRef(false);
+  const [trackWidth, setTrackWidth] = useState(0);
+  const barCount = Math.max(24, Math.round(trackWidth / 5));
+  const bars = useMemo(() => mixPeaks(clips, overlap, barCount), [clips, overlap, barCount]);
+
+  // One bar per ~5px so the waveform keeps its thin look at any page width.
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setTrackWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Edits invalidate the rendered mix and stop playback.
   useEffect(() => {
@@ -370,7 +382,15 @@ function FinalMix({
           <CrossfadeControl value={overlap} onChange={onOverlap} />
         </div>
         <div className="flex w-full flex-col gap-3 md:w-72">
-          <FormatToggle value={format} onChange={onFormat} />
+          <Segmented
+            label="Output format"
+            value={format}
+            onChange={onFormat}
+            options={[
+              { value: "wav" as Format, label: "WAV" },
+              { value: "mp3" as Format, label: "MP3" },
+            ]}
+          />
           <button
             onClick={onExport}
             disabled={exporting || dur <= 0}
@@ -398,26 +418,6 @@ function PendingClip({ name }: { name: string }) {
           Preparing audio
         </div>
       </div>
-    </div>
-  );
-}
-
-function FormatToggle({ value, onChange }: { value: Format; onChange: (f: Format) => void }) {
-  return (
-    <div role="radiogroup" aria-label="Output format" className="flex w-full rounded-full bg-white/[0.06] p-1 ring-1 ring-white/10">
-      {(["wav", "mp3"] as const).map((f) => (
-        <button
-          key={f}
-          role="radio"
-          aria-checked={value === f}
-          onClick={() => onChange(f)}
-          className={`flex-1 rounded-full px-4 py-1.5 text-xs font-medium uppercase tracking-wider transition duration-300 ${
-            value === f ? "bg-white text-black" : "text-white/50 hover:text-white"
-          }`}
-        >
-          {f}
-        </button>
-      ))}
     </div>
   );
 }
