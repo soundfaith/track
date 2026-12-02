@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { download, encodeMp3, encodeWav, fmt, layout, mixPeaks, play, BufferPlayer, render, type Clip, type Format } from "@/lib/audio";
+import { download, encodeMp3, encodeWav, fmt, layout, mixPeaks, play, resamplePeaks, BufferPlayer, render, type Clip, type Format } from "@/lib/audio";
+import { useBarCount } from "./useBarCount";
 import { CrossfadeControl } from "./CrossfadeControl";
 import { Segmented } from "./Segmented";
 import { Notice } from "./Notice";
@@ -206,18 +207,8 @@ function FinalMix({
   const version = useRef(0);
   const track = useRef<HTMLDivElement>(null);
   const scrubbing = useRef(false);
-  const [trackWidth, setTrackWidth] = useState(0);
-  const barCount = Math.max(24, Math.round(trackWidth / 5));
+  const barCount = useBarCount(track);
   const bars = useMemo(() => mixPeaks(clips, overlap, barCount), [clips, overlap, barCount]);
-
-  // One bar per ~5px so the waveform keeps its thin look at any page width.
-  useEffect(() => {
-    const el = track.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setTrackWidth(entry.contentRect.width));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   // Edits invalidate the rendered mix and stop playback.
   useEffect(() => {
@@ -441,6 +432,8 @@ function ClipCard({
   const b = (clip.end / d) * 100;
   const gap = Math.min(0.1, d / 2);
   const trackRef = useRef<HTMLDivElement>(null);
+  const barCount = useBarCount(trackRef);
+  const shownPeaks = useMemo(() => resamplePeaks(clip.peaks, barCount), [clip.peaks, barCount]);
   const dragging = useRef<Handle | null>(null);
 
   function apply(which: Handle, t: number) {
@@ -538,8 +531,8 @@ function ClipCard({
         className="relative mt-5 h-20 cursor-pointer touch-none select-none"
       >
         <div className="pointer-events-none absolute inset-0 flex items-center">
-          {clip.peaks.map((p, i) => {
-            const pos = (i / clip.peaks.length) * 100;
+          {shownPeaks.map((p, i) => {
+            const pos = (i / shownPeaks.length) * 100;
             const inside = pos >= a && pos <= b;
             return (
               <span key={i} className="flex h-full min-w-0 flex-1 items-center justify-center">

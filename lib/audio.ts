@@ -40,13 +40,25 @@ export function computePeaks(buffer: AudioBuffer, bars = 72): number[] {
   return out.map((p) => p / top);
 }
 
+/** Downsamples peaks to `bars` values by taking the max of each slice, so fine detail survives at narrow widths. */
+export function resamplePeaks(peaks: number[], bars: number): number[] {
+  if (bars <= 0 || peaks.length === 0) return [];
+  return Array.from({ length: bars }, (_, k) => {
+    const from = Math.floor((k * peaks.length) / bars);
+    const to = Math.max(from + 1, Math.floor(((k + 1) * peaks.length) / bars));
+    let max = 0;
+    for (let j = from; j < to; j++) max = Math.max(max, peaks[j]);
+    return max;
+  });
+}
+
 export async function makeClip(blob: Blob, name: string): Promise<Clip> {
   const buffer = await decodeBlob(blob);
   return {
     id: crypto.randomUUID(),
     name,
     buffer,
-    peaks: computePeaks(buffer),
+    peaks: computePeaks(buffer, 480),
     start: 0,
     end: buffer.duration,
   };
