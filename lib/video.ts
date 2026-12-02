@@ -13,6 +13,8 @@ function getFFmpeg(): Promise<FFmpeg> {
       const ff = new FFmpeg();
       ff.on("progress", ({ progress }) => onProgress?.(Math.min(1, Math.max(0, progress))));
       await ff.load({
+        // Served from public/ffmpeg: Next's bundler breaks the worker's dynamic import of the core blob URL.
+        classWorkerURL: new URL("/ffmpeg/worker.js", window.location.origin).href,
         coreURL: await toBlobURL(`${CORE}/ffmpeg-core.js`, "text/javascript"),
         wasmURL: await toBlobURL(`${CORE}/ffmpeg-core.wasm`, "application/wasm"),
       });

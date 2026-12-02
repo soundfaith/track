@@ -119,7 +119,8 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
       const video = await renderVideo(cover, audio, (p) => setVideoProgress(p));
       download(video, `${baseName}.mp4`);
       onFinalExport();
-    } catch {
+    } catch (err) {
+      console.error("video export", err);
       setError("Video export failed. Try a different image, or export audio instead.");
     } finally {
       setExporting(false);
