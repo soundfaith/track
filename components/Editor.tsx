@@ -8,6 +8,7 @@ import { download, encodeMp3, encodeWav, fmt, layout, mixPeaks, play, BufferPlay
 import { CrossfadeControl } from "./CrossfadeControl";
 import { Notice } from "./Notice";
 import { Extractor } from "./Extractor";
+import { Modal } from "./Modal";
 
 type Handle = "start" | "end";
 
@@ -116,22 +117,17 @@ export function Editor({ clips, setClips, onAddFiles }: Props) {
         <p className="mt-3 text-sm text-white/35">
           <button
             type="button"
-            aria-expanded={linkOpen}
-            onClick={(e) => { e.stopPropagation(); setLinkOpen((o) => !o); }}
+            aria-haspopup="dialog"
+            onClick={(e) => { e.stopPropagation(); setLinkOpen(true); }}
             className="underline underline-offset-4 transition hover:text-white/70"
           >
-            {linkOpen ? "Hide link import" : "Import from a link"}
+            Import from a link
           </button>
         </p>
       </div>
-      {linkOpen && (
-        <div className="animate-fade-up mt-6">
-          <Extractor
-            onClose={() => setLinkOpen(false)}
-            onAdd={async (b, n) => { await addClip(b, n); setLinkOpen(false); }}
-          />
-        </div>
-      )}
+      <Modal open={linkOpen} onClose={() => setLinkOpen(false)} title="Import from a link">
+        <Extractor onAdd={async (b, n) => { await addClip(b, n); setLinkOpen(false); }} />
+      </Modal>
 
       {error && (
         <p role="alert" className="animate-fade-up mt-6 rounded-2xl bg-red-500/10 px-5 py-4 text-sm text-red-300 ring-1 ring-red-500/20">

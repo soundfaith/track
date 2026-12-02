@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { decodeBlob, download, encodeMp3 } from "@/lib/audio";
+import { Select } from "./Select";
 
 type Info = {
   title: string;
@@ -11,7 +12,7 @@ type Info = {
 };
 type Audio = { blob: Blob; title: string; ext: string };
 type Progress = { loaded: number; total: number };
-type Busy = "audio" | "video" | null;
+type Busy = "add" | "original" | "mp3" | "video" | null;
 
 async function fetchFile(url: string, onProgress: (p: Progress) => void) {
   const res = await fetch(url);
@@ -40,7 +41,7 @@ async function fetchFile(url: string, onProgress: (p: Progress) => void) {
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, "").trim() || "download";
 const duration = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export function Extractor({ onAdd, onClose }: { onAdd: (blob: Blob, name: string) => Promise<void>; onClose: () => void }) {
+export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Promise<void> }) {
   const [url, setUrl] = useState("");
   const [link, setLink] = useState("");
   const [info, setInfo] = useState<Info | null>(null);
@@ -99,7 +100,7 @@ export function Extractor({ onAdd, onClose }: { onAdd: (blob: Blob, name: string
   }
 
   const importAudio = () =>
-    run("audio", async () => {
+    run("add", async () => {
       const a = await getAudio();
       try {
         await onAdd(a.blob, a.title);
@@ -110,13 +111,13 @@ export function Extractor({ onAdd, onClose }: { onAdd: (blob: Blob, name: string
     });
 
   const downloadAudio = () =>
-    run("audio", async () => {
+    run("original", async () => {
       const a = await getAudio();
       download(a.blob, `${safeName(a.title)}.${a.ext}`);
     });
 
   const downloadMp3 = () =>
-    run("audio", async () => {
+    run("mp3", async () => {
       const a = await getAudio();
       try {
         download(encodeMp3(await decodeBlob(a.blob)), `${safeName(a.title)}.mp3`);
@@ -136,15 +137,10 @@ export function Extractor({ onAdd, onClose }: { onAdd: (blob: Blob, name: string
   const mb = (progress.loaded / 1048576).toFixed(1);
 
   return (
-    <div className="rounded-3xl bg-white/[0.03] p-5 ring-1 ring-white/10 sm:p-6">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-white/55">Paste a YouTube link. Use audio you’re authorized to use.</p>
-        <button type="button" onClick={onClose} className="text-xs text-white/35 transition hover:text-white/70">
-          Close
-        </button>
-      </div>
+    <div>
+      <p className="hidden text-sm text-white/45 sm:block">Paste a YouTube link. Use audio you’re authorized to use.</p>
 
-      <form onSubmit={lookup} className="mt-5">
+      <form onSubmit={lookup} className="sm:mt-5">
         <div className="group flex flex-col gap-3 rounded-2xl bg-white/[0.04] p-1.5 ring-1 ring-white/10 transition focus-within:bg-white/[0.06] focus-within:ring-accent/50 sm:flex-row sm:items-center">
           <input
             value={url}
@@ -186,64 +182,59 @@ export function Extractor({ onAdd, onClose }: { onAdd: (blob: Blob, name: string
             </div>
           </div>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <div className="flex flex-col rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10">
-              <h3 className="text-sm font-medium">Import Audio Into Track</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-white/45">
+          <div className="mt-8 grid gap-3 sm:gap-4 md:grid-cols-3">
+            <div className="flex flex-col rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10 sm:p-5">
+              <h3 className="text-sm font-medium">Add to track</h3>
+              <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-white/45 sm:block">
                 Trim, merge and export it with your other clips. Works for videos too; only the sound is used.
               </p>
               <button
                 onClick={importAudio}
                 disabled={!!busy}
-                className="mt-5 rounded-xl bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+                className="mt-4 rounded-xl bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40 sm:mt-5"
               >
-                {added ? "Added to mix" : busy === "audio" ? "Importing…" : "Import"}
+                {added ? "Added" : busy === "add" ? "Adding…" : "Add to track"}
               </button>
             </div>
 
-            <div className="flex flex-col rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10">
-              <h3 className="text-sm font-medium">Download Audio</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-white/45">Save the sound to your device as a file.</p>
-              <div className="mt-5 grid grid-cols-2 gap-2">
+            <div className="flex flex-col rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10 sm:p-5">
+              <h3 className="text-sm font-medium">Download audio</h3>
+              <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-white/45 sm:block">Save the sound to your device as a file.</p>
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5">
                 <button
                   onClick={downloadAudio}
                   disabled={!!busy}
                   className="rounded-xl px-4 py-3 text-sm font-medium text-white ring-1 ring-white/15 transition hover:bg-white/[0.06] active:scale-[0.97] disabled:opacity-40"
                 >
-                  Original
+                  {busy === "original" ? "Preparing…" : "Original"}
                 </button>
                 <button
                   onClick={downloadMp3}
                   disabled={!!busy}
                   className="rounded-xl px-4 py-3 text-sm font-medium text-white ring-1 ring-white/15 transition hover:bg-white/[0.06] active:scale-[0.97] disabled:opacity-40"
                 >
-                  MP3
+                  {busy === "mp3" ? "Preparing…" : "MP3"}
                 </button>
               </div>
             </div>
 
             <div className="flex flex-col rounded-2xl bg-white/[0.04] p-5 ring-1 ring-white/10">
-              <h3 className="text-sm font-medium">Download Video</h3>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-white/45">Save the video file. It isn’t added to the editor.</p>
+              <h3 className="text-sm font-medium">Download video</h3>
+              <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-white/45 sm:block">Save the video file. It isn’t added to the editor.</p>
               {info.video.length ? (
-                <div className="mt-5 flex gap-2">
-                  <select
-                    value={height ?? ""}
-                    onChange={(e) => setHeight(Number(e.target.value))}
+                <div className="mt-4 flex items-stretch gap-2 sm:mt-5">
+                  <Select
+                    label="Video quality"
+                    value={height ?? 0}
+                    onChange={setHeight}
                     disabled={!!busy}
-                    aria-label="Video quality"
-                    className="min-w-0 flex-1 rounded-xl bg-black px-3 py-3 text-sm text-white ring-1 ring-white/15 outline-none focus:ring-accent/50"
-                  >
-                    {info.video.map((v) => (
-                      <option key={v.height} value={v.height}>
-                        {v.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={info.video.map((v) => ({ value: v.height, label: v.label }))}
+                    className="min-w-0 flex-1"
+                  />
                   <button
                     onClick={downloadVideo}
                     disabled={!!busy || !height}
-                    className="rounded-xl bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+                    className="shrink-0 rounded-xl bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
                   >
                     {busy === "video" ? "Downloading…" : "Download"}
                   </button>

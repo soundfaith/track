@@ -21,7 +21,7 @@ export default function Home() {
       </div>
 
     <header className="animate-fade-up sticky top-0 z-30 border-b border-white/[0.06] bg-black/40 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5 sm:px-8">
+      <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5 sm:px-8">
         <div className="flex items-center gap-3">
           <Logo className="size-8 drop-shadow-[0_0_14px_rgb(124_108_255/0.45)]" />
           <span className="text-base font-medium tracking-tight">track</span>
@@ -30,7 +30,7 @@ export default function Home() {
       </div>
     </header>
 
-    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-3xl flex-col px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
+    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-4xl flex-col px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
       <section>
           <div className="animate-fade-up">
             <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} />
