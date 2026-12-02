@@ -57,7 +57,7 @@ export default function Home() {
             </a>
           </div>
         </div>
-        <span className="hidden text-xs uppercase tracking-[0.2em] text-white/30 sm:block">Trim · Merge · Export</span>
+        <span className="hidden text-xs uppercase tracking-[0.2em] text-white/30 sm:block">Private · In browser</span>
       </div>
     </header>
 

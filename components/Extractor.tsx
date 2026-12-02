@@ -184,7 +184,7 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
 
           <div className="mt-8 grid gap-3 sm:gap-4 md:grid-cols-3">
             <div className="flex flex-col rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10 sm:p-5">
-              <h3 className="text-sm font-medium">Add to track</h3>
+              <h3 className="text-sm font-medium">Import audio into Track</h3>
               <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-white/45 sm:block">
                 Trim, merge and export it with your other clips. Works for videos too; only the sound is used.
               </p>
@@ -193,7 +193,7 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
                 disabled={!!busy}
                 className="mt-4 rounded-xl bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40 sm:mt-5"
               >
-                {added ? "Added" : busy === "add" ? "Adding…" : "Add to track"}
+                {added ? "Imported" : busy === "add" ? "Importing…" : "Import audio"}
               </button>
             </div>
 

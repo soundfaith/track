@@ -25,7 +25,7 @@ export function Dropzone({ variant, onFiles, onLink }: Props) {
     <input
       ref={input}
       type="file"
-      accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.aac,.flac,.mp4,.webm"
+      accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.aac,.flac,.mp4,.mov,.m4v,.webm"
       multiple
       hidden
       onChange={(e) => { if (e.target.files) onFiles(e.target.files); e.target.value = ""; }}
@@ -41,14 +41,14 @@ export function Dropzone({ variant, onFiles, onLink }: Props) {
         }`}
       >
         {picker}
-        <p className="text-sm text-white/45">Drop more audio here</p>
+        <p className="text-sm text-white/45">Drop more audio or video here</p>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => input.current?.click()}
             className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-white/15 active:scale-[0.97]"
           >
-            Add audio
+            Add files
           </button>
           <button
             type="button"
@@ -88,7 +88,7 @@ export function Dropzone({ variant, onFiles, onLink }: Props) {
         <span className="text-white/40">Export in one take.</span>
       </h1>
       <p className="relative mx-auto mt-6 max-w-md text-sm leading-relaxed text-white/50 sm:text-base">
-        Drop your audio here, or start from a YouTube link. Cut to the exact moment, crossfade the joins, and download one clean file.
+        Drop audio or video, or paste a YouTube link. Trim to the exact moment, crossfade the joins, then export audio, or a video with your own cover image.
       </p>
 
       <div className="relative mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
@@ -97,7 +97,7 @@ export function Dropzone({ variant, onFiles, onLink }: Props) {
           onClick={() => input.current?.click()}
           className="w-full rounded-full bg-white px-7 py-3.5 text-sm font-medium text-black shadow-[0_0_40px_rgb(124_108_255/0.35)] transition hover:bg-white/90 active:scale-[0.97] sm:w-auto"
         >
-          Choose audio files
+          Choose files
         </button>
         <button
           type="button"
@@ -107,7 +107,7 @@ export function Dropzone({ variant, onFiles, onLink }: Props) {
           Import from a link
         </button>
       </div>
-      <p className="relative mt-8 text-xs text-white/30">MP3 · WAV · M4A · OGG</p>
+      <p className="relative mt-8 text-xs text-white/30">MP3 · WAV · M4A · MP4 · MOV · WebM</p>
     </section>
   );
 }

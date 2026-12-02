@@ -12,6 +12,8 @@ import { Notice } from "./Notice";
 import { Extractor } from "./Extractor";
 import { Modal } from "./Modal";
 import { Dropzone } from "./Dropzone";
+import { CoverPicker } from "./CoverPicker";
+import { renderVideo } from "@/lib/video";
 
 type Handle = "start" | "end";
 
@@ -29,6 +31,16 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
   const [overlap, setOverlap] = useState(1);
   const [linkOpen, setLinkOpen] = useState(false);
   const [pending, setPending] = useState<{ id: string; name: string }[]>([]);
+  const [cover, setCover] = useState<File | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!cover) return;
+    const url = URL.createObjectURL(cover);
+    setCoverUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [cover]);
 
   async function addClip(blob: Blob, name: string) {
     const id = crypto.randomUUID();
@@ -46,7 +58,12 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
       try {
         await addClip(f, f.name.replace(/\.[^.]+$/, ""));
       } catch {
-        setError(`Couldn't read “${f.name}”. Try mp3, wav, m4a or ogg.`);
+        const isVideo = /\.(mp4|mov|m4v|webm)$/i.test(f.name) || f.type.startsWith("video/");
+        setError(
+          isVideo
+            ? `Your browser can't read the audio in “${f.name}”. Try an MP4 with AAC audio, or extract the audio first.`
+            : `Couldn't read “${f.name}”. Try MP3, WAV, M4A, OGG, MP4 or MOV.`,
+        );
       }
     }
   }
@@ -85,9 +102,29 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
     }
   }
 
+  const baseName = clips.length === 1 ? clips[0].name : "track-merge";
+
   async function exportAll() {
-    const ok = await exportClips(clips, clips.length === 1 ? clips[0].name : "track-merge", overlap);
+    const ok = await exportClips(clips, baseName, overlap);
     if (ok) onFinalExport();
+  }
+
+  async function exportVideo() {
+    if (!cover) return;
+    setExporting(true);
+    setError("");
+    setVideoProgress(0);
+    try {
+      const audio = encodeWav(await render(clips, overlap));
+      const video = await renderVideo(cover, audio, (p) => setVideoProgress(p));
+      download(video, `${baseName}.mp4`);
+      onFinalExport();
+    } catch {
+      setError("Video export failed. Try a different image, or export audio instead.");
+    } finally {
+      setExporting(false);
+      setVideoProgress(null);
+    }
   }
 
   return (
@@ -148,6 +185,12 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
           onFormat={setFormat}
           exporting={exporting}
           onExport={exportAll}
+          cover={cover}
+          coverUrl={coverUrl}
+          onCover={setCover}
+          videoProgress={videoProgress}
+          onExportVideo={exportVideo}
+          single={clips.length === 1}
         />
       )}
     </div>
@@ -156,6 +199,7 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
 
 function FinalMix({
   clips, overlap, onOverlap, format, onFormat, exporting, onExport,
+  cover, coverUrl, onCover, videoProgress, onExportVideo, single,
 }: {
   clips: Clip[];
   overlap: number;
@@ -164,6 +208,12 @@ function FinalMix({
   onFormat: (f: Format) => void;
   exporting: boolean;
   onExport: () => void;
+  cover: File | null;
+  coverUrl: string | null;
+  onCover: (f: File | null) => void;
+  videoProgress: number | null;
+  onExportVideo: () => void;
+  single: boolean;
 }) {
   const { starts, fades, total: dur } = layout(clips, overlap);
   const [pos, setPos] = useState(0);
@@ -339,9 +389,10 @@ function FinalMix({
         <div className="w-full md:max-w-sm">
           <CrossfadeControl value={overlap} onChange={onOverlap} />
         </div>
-        <div className="flex w-full flex-col gap-3 md:w-72">
+        <div className="flex w-full flex-col gap-3 md:w-80">
+          <CoverPicker file={cover} url={coverUrl} onFile={onCover} onRemove={() => onCover(null)} />
           <Segmented
-            label="Output format"
+            label="Audio format"
             value={format}
             onChange={onFormat}
             options={[
@@ -349,13 +400,32 @@ function FinalMix({
               { value: "mp3" as Format, label: "MP3" },
             ]}
           />
-          <button
-            onClick={onExport}
-            disabled={exporting || dur <= 0}
-            className="w-full whitespace-nowrap rounded-2xl bg-white px-8 py-4 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
-          >
-            {exporting ? "Rendering…" : `${clips.length > 1 ? "Merge & download" : "Download"} .${format}`}
-          </button>
+          {cover ? (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={onExport}
+                disabled={exporting || dur <= 0}
+                className="whitespace-nowrap rounded-2xl bg-white/10 px-4 py-4 text-sm font-medium text-white ring-1 ring-white/10 transition hover:bg-white/15 active:scale-[0.97] disabled:opacity-40"
+              >
+                Export audio
+              </button>
+              <button
+                onClick={onExportVideo}
+                disabled={exporting || dur <= 0}
+                className="whitespace-nowrap rounded-2xl bg-white px-4 py-4 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+              >
+                {videoProgress !== null ? `Rendering ${Math.round(videoProgress * 100)}%` : "Export video"}
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={onExport}
+              disabled={exporting || dur <= 0}
+              className="w-full whitespace-nowrap rounded-2xl bg-white px-8 py-4 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+            >
+              {exporting ? "Rendering…" : `${single ? "Download" : "Merge & download"} .${format}`}
+            </button>
+          )}
         </div>
       </div>
       <Notice className="relative mt-6 text-center md:text-right" />
