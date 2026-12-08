@@ -1,22 +1,20 @@
 export function AboutSoundFaith() {
   return (
-    <footer className="animate-fade-up border-t border-white/[0.06] bg-white/[0.02]">
-      <div className="mx-auto flex max-w-4xl flex-col gap-8 px-5 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-        <div className="flex gap-4">
-          <img src="/soundfaith.svg" alt="" className="size-12 shrink-0 rounded-xl ring-1 ring-white/10" />
-          <div>
-            <h2 className="text-sm font-medium tracking-tight">About SoundFaith</h2>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-white/45">
-              Track is one of the tools from SoundFaith, a growing collection of Catholic resources for prayer, Scripture,
-              worship preparation and faith formation.
-            </p>
-          </div>
+    <footer className="animate-fade-up border-t border-white/[0.06]">
+      <div className="mx-auto flex max-w-4xl flex-col items-center gap-2 px-5 py-5 text-center sm:flex-row sm:justify-between sm:px-8 sm:text-left">
+        <div className="flex items-center gap-2.5 text-xs text-white/40">
+          <img src="/soundfaith.svg" alt="" className="size-5 shrink-0 rounded-md opacity-80" />
+          <p>
+            <span className="font-medium text-white/65">Built by SoundFaith</span>
+            <span className="mx-1.5">·</span>
+            Catholic prayer, Scripture, worship and formation tools.
+          </p>
         </div>
         <a
           href="https://soundfaith.app"
           target="_blank"
           rel="noopener noreferrer"
-          className="shrink-0 self-start rounded-full bg-white px-6 py-3 text-center text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] sm:self-center"
+          className="text-xs font-medium text-white/60 transition hover:text-white"
         >
           Explore SoundFaith →
         </a>
