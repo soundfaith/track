@@ -5,6 +5,7 @@ import { AboutSoundFaith } from "@/components/AboutSoundFaith";
 import { Editor } from "@/components/Editor";
 import { Logo } from "@/components/Logo";
 import { makeClip, type Clip } from "@/lib/audio";
+import { makeChapterClips, type Chapter } from "@/lib/chapters";
 
 const EXPORTED_KEY = "track:exported";
 
@@ -32,6 +33,11 @@ export default function Home() {
   async function addBlob(blob: Blob, name: string) {
     const clip = await makeClip(blob, name);
     setClips((c) => [...c, clip]);
+  }
+
+  async function addChapters(blob: Blob, chapters: Chapter[]) {
+    const made = await makeChapterClips(blob, chapters);
+    setClips((c) => [...c, ...made]);
   }
 
   return (
@@ -62,7 +68,7 @@ export default function Home() {
     </header>
 
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 pt-14 sm:px-8 sm:pt-20">
-      <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} onFinalExport={markExported} />
+      <Editor clips={clips} setClips={setClips} onAddFiles={addBlob} onAddChapters={addChapters} onFinalExport={markExported} />
     </main>
 
     <p className="mx-auto w-full max-w-4xl px-5 pb-12 pt-20 text-center text-xs text-white/30 sm:px-8">

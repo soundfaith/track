@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
-// Returns title, duration, thumbnail and available video qualities. Downloads nothing.
+// Returns title, duration, thumbnail, video qualities and chapters. Downloads nothing.
 export async function GET(req: Request) {
   const videoId = parseVideoId(new URL(req.url).searchParams.get("url")?.trim() ?? "");
   if (!videoId) return Response.json({ error: "Paste a YouTube link." }, { status: 400 });

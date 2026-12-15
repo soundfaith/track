@@ -26,7 +26,7 @@ Vercel authenticates with a bearer token. The Pi only makes outbound connections
 
 - `GET /health` -> `{ok, active}` (no auth)
 - `GET /extract?url=<media url>` with `Authorization: Bearer <token>` -> audio stream with `Content-Type`, `X-Title`, `X-Ext`, `X-Size`, `X-Duration`. Errors are JSON `{error, code, ref}`.
-- `GET /info?url=<media url>` -> `{title, duration, thumbnail, video: [{height, label}]}`. Metadata only, nothing is downloaded. Cached per URL for 10 minutes.
+- `GET /info?url=<media url>` -> `{title, duration, thumbnail, video: [{height, label}], chapters: [{title, start, end}]}`. Metadata only, nothing is downloaded. `chapters` comes from yt-dlp (empty when the video has none). Cached per URL for 10 minutes.
 - `GET /video?url=<media url>&height=<360|720|1080>` -> video stream (mp4 when ffmpeg is installed). `height` is validated against a fixed list; the format string is built on the Pi, never taken from the caller.
 
 Merging video and audio to 720p and 1080p needs ffmpeg on the Pi: `sudo apt install ffmpeg`. Without it, only pre-merged qualities (up to about 720p) are offered.

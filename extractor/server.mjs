@@ -211,6 +211,19 @@ function videoOptions(formats) {
     .map((h) => ({ height: h, label: `${h}p` }));
 }
 
+// Normalises yt-dlp chapters. A chapter without an end runs until the next one starts (or the video ends).
+function chaptersFrom(raw, duration) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((c, i) => {
+      const start = Number(c?.start_time);
+      const next = Number(raw[i + 1]?.start_time);
+      const end = Number.isFinite(Number(c?.end_time)) ? Number(c.end_time) : Number.isFinite(next) ? next : duration;
+      return { title: String(c?.title ?? "").trim() || `Chapter ${i + 1}`, start, end };
+    })
+    .filter((c) => Number.isFinite(c.start) && Number.isFinite(c.end) && c.start >= 0 && c.end > c.start);
+}
+
 async function handleInfo(res, url) {
   const ref = randomBytes(4).toString("hex");
   const target = allowedUrl(url.searchParams.get("url") ?? "");
@@ -233,6 +246,7 @@ async function handleInfo(res, url) {
       duration: meta.duration ?? null,
       thumbnail: meta.thumbnail ?? null,
       video: videoOptions(meta.formats ?? []),
+      chapters: chaptersFrom(meta.chapters, meta.duration),
     };
     if (infoCache.size >= 200) infoCache.delete(infoCache.keys().next().value);
     infoCache.set(target.href, { at: Date.now(), body });

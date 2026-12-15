@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { decodeBlob, download, encodeMp3 } from "@/lib/audio";
+import { chapterFileName, cutChapters, zipFiles, type Chapter } from "@/lib/chapters";
 import { Segmented } from "./Segmented";
 
 type Info = {
@@ -9,10 +10,12 @@ type Info = {
   duration: number | null;
   thumbnail: string | null;
   video: { height: number; label: string }[];
+  chapters: Chapter[];
 };
 type Audio = { blob: Blob; title: string; ext: string };
 type Progress = { loaded: number; total: number };
-type Busy = "add" | "original" | "mp3" | "video" | null;
+type Busy = "add" | "original" | "mp3" | "video" | "add-chapters" | "download-chapters" | null;
+
 
 async function fetchFile(url: string, onProgress: (p: Progress) => void) {
   const res = await fetch(url);
@@ -40,11 +43,26 @@ async function fetchFile(url: string, onProgress: (p: Progress) => void) {
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, "").trim() || "download";
 const duration = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+// Chapter times can pass an hour, so this shows h:mm:ss when needed.
+function clock(s: number) {
+  const t = Math.round(s);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = String(t % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
 
-export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Promise<void> }) {
+export function Extractor({
+  onAdd,
+  onAddChapters,
+}: {
+  onAdd: (blob: Blob, name: string) => Promise<void>;
+  onAddChapters: (blob: Blob, chapters: Chapter[]) => Promise<void>;
+}) {
   const [url, setUrl] = useState("");
   const [link, setLink] = useState("");
   const [info, setInfo] = useState<Info | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
   const [lookingUp, setLookingUp] = useState(false);
   const [audio, setAudio] = useState<Audio | null>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -66,7 +84,9 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
       const res = await fetch(`/api/youtube/info?url=${encodeURIComponent(next)}`);
       const j = await res.json().catch(() => null);
       if (!res.ok) throw new Error(j?.error ?? "Couldn't read that link.");
-      setInfo(j as Info);
+      const chapters: Chapter[] = Array.isArray(j.chapters) ? j.chapters : [];
+      setInfo({ ...(j as Info), chapters });
+      setPicked(new Set(chapters.map((_, i) => i)));
       setLink(next);
       setHeight(j.video.at(-1)?.height ?? null);
     } catch (err) {
@@ -133,6 +153,51 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
       download(v.blob, `${safeName(v.title)} (${height}p).${v.ext}`);
     });
 
+  const toggle = (i: number) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+
+  const allIndices = info ? info.chapters.map((_, i) => i) : [];
+  const selectedIndices = allIndices.filter((i) => picked.has(i));
+
+  const importChapters = (indices: number[]) =>
+    run("add-chapters", async () => {
+      const a = await getAudio();
+      const chapters = indices.map((i) => info!.chapters[i]);
+      try {
+        await onAddChapters(a.blob, chapters);
+      } catch {
+        throw new Error("Your browser couldn't decode this audio for editing. Download it instead.");
+      }
+      setAdded(true);
+    });
+
+  // One chapter downloads as a single file; several are zipped in chapter order.
+  const downloadChapters = (indices: number[]) =>
+    run("download-chapters", async () => {
+      const a = await getAudio();
+      const cuts = indices.map((i) => {
+        const c = info!.chapters[i];
+        return { name: chapterFileName(i + 1, c.title, a.ext), title: c.title, start: c.start, end: c.end };
+      });
+      let blobs: Blob[];
+      try {
+        blobs = await cutChapters(a.blob, a.ext, cuts);
+      } catch {
+        throw new Error("Couldn't cut the chapters from this audio. Download the entire audio instead.");
+      }
+      if (blobs.length === 1) {
+        download(blobs[0], cuts[0].name);
+        return;
+      }
+      const zip = await zipFiles(cuts.map((c, k) => ({ name: c.name, blob: blobs[k] })));
+      download(zip, `${safeName(a.title)} - chapters.zip`);
+    });
+
   const pct = progress.total ? Math.min(100, (progress.loaded / progress.total) * 100) : 0;
   const mb = (progress.loaded / 1048576).toFixed(1);
 
@@ -184,7 +249,7 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
 
           <div className="mt-8 grid gap-3 sm:gap-4 md:grid-cols-3">
             <div className="flex flex-col rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10 sm:p-5">
-              <h3 className="text-sm font-medium">Import audio into Track</h3>
+              <h3 className="text-sm font-medium">{info.chapters.length ? "Import entire audio" : "Import audio into Track"}</h3>
               <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-white/45 sm:block">
                 Trim, merge and export it with your other clips. Works for videos too; only the sound is used.
               </p>
@@ -198,7 +263,7 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
             </div>
 
             <div className="flex flex-col rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10 sm:p-5">
-              <h3 className="text-sm font-medium">Download audio</h3>
+              <h3 className="text-sm font-medium">{info.chapters.length ? "Download entire audio" : "Download audio"}</h3>
               <p className="mt-2 hidden flex-1 text-sm leading-relaxed text-white/45 sm:block">Save the sound to your device as a file.</p>
               <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5">
                 <button
@@ -243,6 +308,87 @@ export function Extractor({ onAdd }: { onAdd: (blob: Blob, name: string) => Prom
               )}
             </div>
           </div>
+
+          {info.chapters.length > 0 && (
+            <div className="mt-4 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10 sm:mt-5 sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-medium">
+                  Chapters <span className="text-white/35">({info.chapters.length})</span>
+                </h3>
+                <div className="flex gap-4 text-sm text-white/50">
+                  <button
+                    type="button"
+                    onClick={() => setPicked(new Set(allIndices))}
+                    disabled={!!busy}
+                    className="transition hover:text-white disabled:opacity-40"
+                  >
+                    Select all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPicked(new Set())}
+                    disabled={!!busy}
+                    className="transition hover:text-white disabled:opacity-40"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              <ul className="mt-3 max-h-80 divide-y divide-white/5 overflow-y-auto">
+                {info.chapters.map((c, i) => (
+                  <li key={i}>
+                    <label className="flex cursor-pointer items-center gap-3 py-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={picked.has(i)}
+                        onChange={() => toggle(i)}
+                        disabled={!!busy}
+                        className="h-4 w-4 shrink-0 accent-white"
+                      />
+                      <span className="w-6 shrink-0 tabular-nums text-white/35">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                      <span className="shrink-0 tabular-nums text-white/40">
+                        {clock(c.start)} – {clock(c.end)}
+                      </span>
+                      <span className="w-14 shrink-0 text-right tabular-nums text-white/40">{clock(c.end - c.start)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <button
+                  onClick={() => importChapters(selectedIndices)}
+                  disabled={!!busy || !selectedIndices.length}
+                  className="rounded-xl bg-white px-4 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+                >
+                  {busy === "add-chapters" ? "Importing…" : "Import selected"}
+                </button>
+                <button
+                  onClick={() => importChapters(allIndices)}
+                  disabled={!!busy}
+                  className="rounded-xl bg-white px-4 py-3 text-sm font-medium text-black transition hover:bg-white/90 active:scale-[0.97] disabled:opacity-40"
+                >
+                  Import all as clips
+                </button>
+                <button
+                  onClick={() => downloadChapters(selectedIndices)}
+                  disabled={!!busy || !selectedIndices.length}
+                  className="rounded-xl px-4 py-3 text-sm font-medium text-white ring-1 ring-white/15 transition hover:bg-white/[0.06] active:scale-[0.97] disabled:opacity-40"
+                >
+                  {busy === "download-chapters" ? "Preparing…" : "Download selected"}
+                </button>
+                <button
+                  onClick={() => downloadChapters(allIndices)}
+                  disabled={!!busy}
+                  className="rounded-xl px-4 py-3 text-sm font-medium text-white ring-1 ring-white/15 transition hover:bg-white/[0.06] active:scale-[0.97] disabled:opacity-40"
+                >
+                  Download all individually
+                </button>
+              </div>
+            </div>
+          )}
 
           {busy && (
             <div className="animate-fade-in mt-8">

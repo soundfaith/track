@@ -14,6 +14,7 @@ import { Modal } from "./Modal";
 import { Dropzone } from "./Dropzone";
 import { CoverPicker } from "./CoverPicker";
 import { renderVideo } from "@/lib/video";
+import type { Chapter } from "@/lib/chapters";
 
 type Handle = "start" | "end";
 
@@ -21,10 +22,11 @@ type Props = {
   clips: Clip[];
   setClips: React.Dispatch<React.SetStateAction<Clip[]>>;
   onAddFiles: (blob: Blob, name: string) => Promise<void>;
+  onAddChapters: (blob: Blob, chapters: Chapter[]) => Promise<void>;
   onFinalExport: () => void;
 };
 
-export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
+export function Editor({ clips, setClips, onAddFiles, onAddChapters, onFinalExport }: Props) {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [format, setFormat] = useState<Format>("wav");
@@ -47,6 +49,16 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
     setPending((p) => [...p, { id, name }]);
     try {
       await onAddFiles(blob, name);
+    } finally {
+      setPending((p) => p.filter((x) => x.id !== id));
+    }
+  }
+
+  async function addChapterClips(blob: Blob, chapters: Chapter[]) {
+    const id = crypto.randomUUID();
+    setPending((p) => [...p, { id, name: `${chapters.length} chapters` }]);
+    try {
+      await onAddChapters(blob, chapters);
     } finally {
       setPending((p) => p.filter((x) => x.id !== id));
     }
@@ -137,7 +149,10 @@ export function Editor({ clips, setClips, onAddFiles, onFinalExport }: Props) {
       />
 
       <Modal open={linkOpen} onClose={() => setLinkOpen(false)} title="Import from a link">
-        <Extractor onAdd={async (b, n) => { await addClip(b, n); setLinkOpen(false); }} />
+        <Extractor
+          onAdd={async (b, n) => { await addClip(b, n); setLinkOpen(false); }}
+          onAddChapters={async (b, chs) => { await addChapterClips(b, chs); setLinkOpen(false); }}
+        />
       </Modal>
 
       {error && (
