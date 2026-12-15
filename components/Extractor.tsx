@@ -70,6 +70,8 @@ export function Extractor({
   const [progress, setProgress] = useState<Progress>({ loaded: 0, total: 0 });
   const [error, setError] = useState("");
   const [added, setAdded] = useState(false);
+  // Kept as a visible link: browsers can silently block a download that starts long after the click.
+  const [zip, setZip] = useState<{ url: string; name: string } | null>(null);
 
   async function lookup(e: React.FormEvent) {
     e.preventDefault();
@@ -176,7 +178,7 @@ export function Extractor({
       setAdded(true);
     });
 
-  // One chapter downloads as a single file; several are zipped in chapter order.
+  // Chapters always download as one ZIP, in chapter order.
   const downloadChapters = (indices: number[]) =>
     run("download-chapters", async () => {
       const a = await getAudio();
@@ -188,14 +190,16 @@ export function Extractor({
       try {
         blobs = await cutChapters(a.blob, a.ext, cuts);
       } catch {
-        throw new Error("Couldn't cut the chapters from this audio. Download the entire audio instead.");
+        throw new Error("Couldn't prepare the chapter files. Try again, or download the entire audio instead.");
       }
-      if (blobs.length === 1) {
-        download(blobs[0], cuts[0].name);
-        return;
-      }
-      const zip = await zipFiles(cuts.map((c, k) => ({ name: c.name, blob: blobs[k] })));
-      download(zip, `${safeName(a.title)} - chapters.zip`);
+      const archive = await zipFiles(cuts.map((c, k) => ({ name: c.name, blob: blobs[k] })));
+      const name = `${safeName(a.title)} - chapters.zip`;
+      const url = URL.createObjectURL(archive);
+      setZip((old) => {
+        if (old) URL.revokeObjectURL(old.url);
+        return { url, name };
+      });
+      download(archive, name);
     });
 
   const pct = progress.total ? Math.min(100, (progress.loaded / progress.total) * 100) : 0;
@@ -387,6 +391,16 @@ export function Extractor({
                   Download all individually
                 </button>
               </div>
+
+              {zip && (
+                <a
+                  href={zip.url}
+                  download={zip.name}
+                  className="mt-3 block rounded-xl bg-white/[0.04] px-4 py-3 text-center text-sm text-white ring-1 ring-white/10 transition hover:bg-white/[0.08]"
+                >
+                  Save {zip.name} (click if nothing downloaded)
+                </a>
+              )}
             </div>
           )}
 
