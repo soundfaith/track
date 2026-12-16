@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { decodeBlob, download, encodeMp3 } from "@/lib/audio";
+import { download, transcodeMp3 } from "@/lib/audio";
 import { chapterFileName, cutChapters, zipFiles, type Chapter } from "@/lib/chapters";
 import { Segmented } from "./Segmented";
 
@@ -142,7 +142,7 @@ export function Extractor({
     run("mp3", async () => {
       const a = await getAudio();
       try {
-        download(encodeMp3(await decodeBlob(a.blob)), `${safeName(a.title)}.mp3`);
+        download(await transcodeMp3(a.blob, a.ext), `${safeName(a.title)}.mp3`);
       } catch {
         throw new Error("Your browser couldn't convert this audio to MP3. Download the original instead.");
       }

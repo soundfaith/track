@@ -1,4 +1,6 @@
 import { Mp3Encoder } from "@breezystack/lamejs";
+import { fetchFile } from "@ffmpeg/util";
+import { withFFmpeg } from "./ffmpeg";
 
 export type Format = "wav" | "mp3";
 
@@ -265,6 +267,28 @@ export function fmt(sec: number) {
   const m = Math.floor(sec / 60);
   const s = sec - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+}
+
+/**
+ * Converts the original file to MP3 with ffmpeg. Unlike decoding, this never holds the whole
+ * recording as uncompressed samples, so long videos don't run the tab out of memory.
+ */
+export function transcodeMp3(audio: Blob, ext: string): Promise<Blob> {
+  const safeExt = /^[a-z0-9]{1,5}$/.test(ext) ? ext : "m4a";
+  const input = `input.${safeExt}`;
+  const output = "output.mp3";
+  return withFFmpeg(async (ff) => {
+    await ff.writeFile(input, await fetchFile(audio));
+    try {
+      const code = await ff.exec(["-i", input, "-vn", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", "192k", "-y", output]);
+      if (code !== 0) throw new Error(`ffmpeg exited with code ${code}`);
+      const data = await ff.readFile(output);
+      return new Blob([data as Uint8Array<ArrayBuffer>], { type: "audio/mpeg" });
+    } finally {
+      await ff.deleteFile(input).catch(() => {});
+      await ff.deleteFile(output).catch(() => {});
+    }
+  });
 }
 
 export function download(blob: Blob, filename: string) {
