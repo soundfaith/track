@@ -16,6 +16,8 @@ const cfg = {
   tmpDir: env("TMP_DIR", "/var/tmp/track-extractor"),
   maxConcurrent: num("MAX_CONCURRENT", 2),
   timeoutMs: num("YTDLP_TIMEOUT_MS", 45_000),
+  // Downloads of long videos can take minutes; metadata lookups stay on the short timeout.
+  downloadTimeoutMs: num("YTDLP_DOWNLOAD_TIMEOUT_MS", 270_000),
   maxBytes: env("MAX_FILESIZE", "200M"),
   maxVideoBytes: env("MAX_VIDEO_FILESIZE", "500M"),
   maxVideoHeight: num("MAX_VIDEO_HEIGHT", 1080),
@@ -74,6 +76,7 @@ function allowedUrl(raw) {
 
 // Runs yt-dlp. In `info` mode it only prints metadata; otherwise it downloads into `dir`.
 function runYtdlp(url, { dir, signal, info = false, format, prefix, maxBytes, merge = false } = {}) {
+  const timeoutMs = info ? cfg.timeoutMs : cfg.downloadTimeoutMs;
   const args = [
     "--no-playlist",
     "--no-warnings",
@@ -101,7 +104,7 @@ function runYtdlp(url, { dir, signal, info = false, format, prefix, maxBytes, me
     const child = spawn(cfg.ytdlp, args, { stdio: ["ignore", "pipe", "pipe"], signal });
     let out = "";
     let err = "";
-    const timer = setTimeout(() => child.kill("SIGKILL"), cfg.timeoutMs);
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.stdout.on("data", (d) => (out = (out + d).slice(-8_000_000)));
     child.stderr.on("data", (d) => (err = (err + d).slice(-8_000)));
     child.on("error", (e) => {

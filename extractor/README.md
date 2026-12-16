@@ -41,7 +41,8 @@ Merging video and audio to 720p and 1080p needs ffmpeg on the Pi: `sudo apt inst
 | `TMP_DIR` | `/var/tmp/track-extractor` | |
 | `ALLOWED_HOSTS` | youtube.com, youtu.be, youtube-nocookie.com | SSRF guard |
 | `MAX_CONCURRENT` | 2 | |
-| `YTDLP_TIMEOUT_MS` | 45000 | |
+| `YTDLP_TIMEOUT_MS` | 45000 | Limit for metadata lookups (`/info`). |
+| `YTDLP_DOWNLOAD_TIMEOUT_MS` | 270000 | Limit for audio and video downloads. Long videos need minutes. |
 | `MAX_FILESIZE` | 200M | audio |
 | `MAX_VIDEO_FILESIZE` | 500M | video |
 | `MAX_VIDEO_HEIGHT` | 1080 | highest video quality offered |

@@ -10,16 +10,22 @@ const EXTRACTOR_TOKEN = process.env.EXTRACTOR_TOKEN;
 
 // Forwards the link to the self-hosted extractor and streams its audio straight back.
 async function viaExtractor(link: string, ref: string, startedAt: number) {
+  // The deadline only covers getting response headers. The Pi downloads the whole file before it
+  // responds, so long videos need most of the budget; the body then streams without a deadline.
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), 280_000);
   let upstream: Response;
   try {
     upstream = await fetch(`${EXTRACTOR_URL}/extract?url=${encodeURIComponent(link)}`, {
       headers: { Authorization: `Bearer ${EXTRACTOR_TOKEN}` },
-      signal: AbortSignal.timeout(55_000),
+      signal: deadline.signal,
       cache: "no-store",
     });
   } catch (e) {
     logEvent("extractor_unreachable", { ref, ms: Date.now() - startedAt, chain: errorChain(e).map(({ name, message }) => ({ name, message })) }, "error");
     return Response.json({ error: "The link importer is unavailable right now. Drop the audio file here instead.", ref }, { status: 502 });
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!upstream.ok || !upstream.body) {
@@ -42,7 +48,7 @@ async function viaExtractor(link: string, ref: string, startedAt: number) {
 }
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 function bad(message: string, status = 400) {
